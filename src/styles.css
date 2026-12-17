@@ -59,3 +59,36 @@ select { border: 1px solid var(--borda); border-radius: 10px; }
 .rodape { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--borda); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; font-size: .9rem; }
 .rodape a { color: var(--verde); font-weight: 600; }
 .cta { padding: 8px 14px; border: 1px solid var(--verde); border-radius: 999px; text-decoration: none; }
+
+/* Computador: menu lateral fixo e CLT, PJ e resultado lado a lado. Abaixo de 1000px nada muda. */
+.menu { display: none; }
+@media (min-width: 1000px) {
+  html { scroll-behavior: smooth; }
+  .pagina { max-width: 1480px; display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; padding: 24px 28px 40px; }
+  .menu {
+    display: flex; flex-direction: column; gap: 14px; position: sticky; top: 24px; align-self: start;
+    background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; padding: 18px 14px;
+  }
+  .marca { font-weight: 800; font-size: 1.15rem; padding: 0 6px; }
+  .marca span { color: var(--verde); }
+  .marca small { display: block; font-weight: 600; font-size: .8rem; color: var(--suave); }
+  .menu nav { display: flex; flex-direction: column; gap: 2px; }
+  .menu nav a { color: inherit; text-decoration: none; padding: 9px 10px; border-radius: 9px; font-size: .95rem; }
+  .menu nav a:hover { background: var(--verde-claro); }
+  .menu-compartilhar { padding: 10px; border-radius: 10px; border: 1px solid var(--verde); background: var(--verde); color: #fff; font-weight: 600; cursor: pointer; font-size: .92rem; }
+  .menu-rodape { color: var(--verde); font-size: .85rem; font-weight: 600; padding: 0 6px; }
+  .sub { max-width: 820px; }
+  .grade { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr); align-items: start; }
+  .bloco-clt { grid-column: 1; grid-row: 1; }
+  .bloco-pj { grid-column: 2; grid-row: 1; }
+  .detalhe-clt { grid-column: 1; grid-row: 2; }
+  .detalhe-pj { grid-column: 2; grid-row: 2; }
+  .resultado { grid-column: 3; grid-row: 1 / span 2; position: sticky; top: 24px; }
+  .notas ul { columns: 2; column-gap: 32px; }
+  .notas li { break-inside: avoid; }
+}
+@media (min-width: 1600px) {
+  .pagina { max-width: 1680px; grid-template-columns: 240px minmax(0, 1fr); }
+  .grade { gap: 20px; }
+  .notas ul { columns: 3; }
+}

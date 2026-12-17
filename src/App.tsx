@@ -73,13 +73,25 @@ export default function App() {
 
   return (
     <div className="pagina">
+      <aside className="menu" aria-label="Menu">
+        <div className="marca">CLT <span>x</span> PJ <small>2027</small></div>
+        <nav>
+          <a href="#calcular">Calcular</a>
+          <a href="#resultado">Resultado</a>
+          <a href="#detalhes">Detalhes</a>
+          <a href="#como-funciona">Como funciona</a>
+        </nav>
+        <button className="menu-compartilhar" onClick={compartilhar}>{copiado ? 'Link copiado' : 'Compartilhar'}</button>
+        <a className="menu-rodape" href={PORTFOLIO} target="_blank" rel="noopener">Outros projetos do Leonardo</a>
+      </aside>
+      <div className="conteudo">
       <header className="topo">
         <h1>Calculadora CLT x PJ <span className="ano">2027</span></h1>
         <p className="sub">Compare o que sobra no bolso em cada modelo, com INSS, a nova isenção do IR até R$ 5 mil, FGTS, 13º, férias, Simples Nacional e MEI.</p>
       </header>
 
-      <main className="grade">
-        <section className="cartao">
+      <main className="grade" id="calcular">
+        <section className="cartao bloco-clt">
           <h2>CLT</h2>
           <CampoValor rotulo="Salário bruto mensal" valor={e.salario} onChange={set('salario')} />
           <CampoValor rotulo="Benefícios por mês" valor={e.beneficios} onChange={set('beneficios')} dica="VR, VA, plano de saúde e auxílios pagos pela empresa." />
@@ -91,7 +103,7 @@ export default function App() {
           </label>
         </section>
 
-        <section className="cartao">
+        <section className="cartao bloco-pj">
           <h2>PJ</h2>
           <CampoValor rotulo="Faturamento mensal" valor={e.faturamento} onChange={set('faturamento')} />
           <div className="campo">
@@ -116,7 +128,7 @@ export default function App() {
           <CampoValor rotulo="Meses faturados no ano" valor={e.meses} onChange={(v) => set('meses')(Math.min(12, Math.max(1, Math.floor(v))))} passo={1} prefixo="" dica="Use 11 se for tirar um mês de folga sem receber." />
         </section>
 
-        <section className="cartao resultado" aria-live="polite">
+        <section className="cartao resultado" id="resultado" aria-live="polite">
           <h2>Resultado por ano</h2>
           <p className="veredito">
             {vencedor === 'empate' ? 'Os dois empatam.' : <>No <strong>{vencedor}</strong> sobra <strong>{brl(Math.abs(diff))}</strong> a mais por ano.</>}
@@ -130,7 +142,7 @@ export default function App() {
           <button className="compartilhar" onClick={compartilhar}>{copiado ? 'Link copiado' : 'Compartilhar este cálculo'}</button>
         </section>
 
-        <section className="cartao detalhe">
+        <section className="cartao detalhe detalhe-clt" id="detalhes">
           <h3>Detalhe CLT</h3>
           <Linha nome="INSS por mês" valor={brl2(clt.inssMensal)} negativo />
           <Linha nome="IR por mês" valor={brl2(clt.irrfMensal)} negativo />
@@ -142,7 +154,7 @@ export default function App() {
           <Linha nome="Média por mês" valor={brl2(clt.mediaMensal)} />
         </section>
 
-        <section className="cartao detalhe">
+        <section className="cartao detalhe detalhe-pj">
           <h3>Detalhe PJ</h3>
           {pj.regime === 'simples' ? (
             <>
@@ -160,7 +172,7 @@ export default function App() {
         </section>
       </main>
 
-      <section className="notas">
+      <section className="notas" id="como-funciona">
         <h3>Como o cálculo funciona</h3>
         <ul>
           <li>{VIGENCIA}. Quando sair a tabela nova, a calculadora é atualizada.</li>
@@ -177,6 +189,7 @@ export default function App() {
         Feito por <a href={PORTFOLIO} target="_blank" rel="noopener">Leonardo Alves</a>, analista de negócios e automação.
         <a className="cta" href={PORTFOLIO} target="_blank" rel="noopener">Ver meus outros projetos</a>
       </footer>
+      </div>
     </div>
   );
 }
