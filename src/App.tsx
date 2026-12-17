@@ -8,10 +8,10 @@ const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curren
 const brl2 = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = (v: number) => `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
 
-function CampoValor(props: { rotulo: string; valor: number; onChange: (v: number) => void; dica?: string; passo?: number; prefixo?: string }) {
-  const { rotulo, valor, onChange, dica, passo = 100, prefixo = 'R$' } = props;
+function CampoValor(props: { rotulo: string; valor: number; onChange: (v: number) => void; dica?: string; passo?: number; prefixo?: string; erro?: string }) {
+  const { rotulo, valor, onChange, dica, passo = 100, prefixo = 'R$', erro } = props;
   return (
-    <label className="campo">
+    <label className={erro ? 'campo invalido' : 'campo'}>
       <span className="rotulo">{rotulo}</span>
       <span className="entrada">
         {prefixo && <span className="prefixo">{prefixo}</span>}
@@ -19,8 +19,10 @@ function CampoValor(props: { rotulo: string; valor: number; onChange: (v: number
           type="number" inputMode="decimal" min={0} step={passo}
           value={Number.isFinite(valor) ? valor : ''}
           onChange={(ev) => onChange(Math.max(0, Number(ev.target.value) || 0))}
+          aria-invalid={erro ? true : undefined}
         />
       </span>
+      {erro && <span className="erro">{erro}</span>}
       {dica && <span className="dica">{dica}</span>}
     </label>
   );
@@ -56,6 +58,10 @@ export default function App() {
   const pj = useMemo(() => calcularPj({ ...basePj, faturamentoMensal: e.faturamento }), [e]); // eslint-disable-line react-hooks/exhaustive-deps
   const equivalente = useMemo(() => faturamentoEquivalente(clt.totalAnual, basePj), [e, clt.totalAnual]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const faltaSalario = !(e.salario > 0);
+  const faltaFaturamento = !(e.faturamento > 0);
+  const faltando = [faltaSalario && 'o salário bruto mensal do CLT', faltaFaturamento && 'o faturamento mensal do PJ'].filter(Boolean) as string[];
+  const incompleto = faltando.length > 0;
   const diff = pj.totalAnual - clt.totalAnual;
   const maior = Math.max(clt.totalAnual, pj.totalAnual, 1);
   const vencedor = Math.abs(diff) < 1 ? 'empate' : diff > 0 ? 'PJ' : 'CLT';
@@ -93,7 +99,7 @@ export default function App() {
       <main className="grade" id="calcular">
         <section className="cartao bloco-clt">
           <h2>CLT</h2>
-          <CampoValor rotulo="Salário bruto mensal" valor={e.salario} onChange={set('salario')} />
+          <CampoValor rotulo="Salário bruto mensal" valor={e.salario} onChange={set('salario')} erro={faltaSalario ? 'Informe um salário maior que zero.' : undefined} />
           <CampoValor rotulo="Benefícios por mês" valor={e.beneficios} onChange={set('beneficios')} dica="VR, VA, plano de saúde e auxílios pagos pela empresa." />
           <CampoValor rotulo="PLR ou bônus por ano (líquido)" valor={e.plr} onChange={set('plr')} passo={500} />
           <CampoValor rotulo="Dependentes no IR" valor={e.dependentes} onChange={(v) => set('dependentes')(Math.floor(v))} passo={1} prefixo="" />
@@ -105,7 +111,7 @@ export default function App() {
 
         <section className="cartao bloco-pj">
           <h2>PJ</h2>
-          <CampoValor rotulo="Faturamento mensal" valor={e.faturamento} onChange={set('faturamento')} />
+          <CampoValor rotulo="Faturamento mensal" valor={e.faturamento} onChange={set('faturamento')} erro={faltaFaturamento ? 'Informe um faturamento maior que zero.' : undefined} />
           <div className="campo">
             <span className="rotulo">Regime</span>
             <div className="botoes">
@@ -130,6 +136,10 @@ export default function App() {
 
         <section className="cartao resultado" id="resultado" aria-live="polite">
           <h2>Resultado por ano</h2>
+          {incompleto ? (
+            <p className="falta">Para comparar, preencha {faltando.join(' e ')}. Com valor zero o cálculo não faz sentido.</p>
+          ) : (
+            <>
           <p className="veredito">
             {vencedor === 'empate' ? 'Os dois empatam.' : <>No <strong>{vencedor}</strong> sobra <strong>{brl(Math.abs(diff))}</strong> a mais por ano.</>}
           </p>
@@ -140,10 +150,13 @@ export default function App() {
           <p className="equivalente">Para empatar com esse CLT, o PJ precisa faturar <strong>{brl(equivalente)}</strong> por mês ({(equivalente / Math.max(e.salario, 1)).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}x o salário).</p>
           {pj.avisos.map((a) => <p key={a} className="aviso">{a}</p>)}
           <button className="compartilhar" onClick={compartilhar}>{copiado ? 'Link copiado' : 'Compartilhar este cálculo'}</button>
+            </>
+          )}
         </section>
 
         <section className="cartao detalhe detalhe-clt" id="detalhes">
           <h3>Detalhe CLT</h3>
+          {faltaSalario ? <p className="falta">Preencha o salário para ver o detalhe.</p> : <>
           <Linha nome="INSS por mês" valor={brl2(clt.inssMensal)} negativo />
           <Linha nome="IR por mês" valor={brl2(clt.irrfMensal)} negativo />
           <Linha nome="Líquido por mês" valor={brl2(clt.liquidoMensal)} />
@@ -152,10 +165,12 @@ export default function App() {
           <Linha nome="FGTS no ano" valor={brl2(clt.fgtsAnual)} />
           <Linha nome="Benefícios no ano" valor={brl2(clt.beneficiosAnuais)} />
           <Linha nome="Média por mês" valor={brl2(clt.mediaMensal)} />
+          </>}
         </section>
 
         <section className="cartao detalhe detalhe-pj">
           <h3>Detalhe PJ</h3>
+          {faltaFaturamento ? <p className="falta">Preencha o faturamento para ver o detalhe.</p> : <>
           {pj.regime === 'simples' ? (
             <>
               <Linha nome={`Simples, Anexo ${pj.anexo} (${pct(pj.aliquotaEfetiva)})`} valor={brl2(pj.impostoEmpresaMensal)} negativo />
@@ -169,6 +184,7 @@ export default function App() {
           <Linha nome="Contador e custos" valor={brl2(e.contador + e.custos)} negativo />
           <Linha nome="Líquido por mês faturado" valor={brl2(pj.liquidoMensal)} />
           <Linha nome="Média por mês" valor={brl2(pj.mediaMensal)} />
+          </>}
         </section>
       </main>
 

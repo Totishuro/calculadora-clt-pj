@@ -92,3 +92,8 @@ select { border: 1px solid var(--borda); border-radius: 10px; }
   .grade { gap: 20px; }
   .notas ul { columns: 3; }
 }
+
+/* Campo obrigatório vazio ou zero */
+.campo.invalido .entrada { border-color: var(--neg); }
+.erro { font-size: .8rem; color: var(--neg); font-weight: 600; }
+.falta { background: var(--verde-claro); padding: 12px; border-radius: 10px; margin: 0; }
