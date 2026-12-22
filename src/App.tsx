@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { calcularClt, calcularPj, faturamentoEquivalente, VIGENCIA, MEI_LIMITE_ANUAL } from './calc';
 import { lerDaUrl, paraUrl, type Estado } from './estado';
+import { lerNumero, mostrarNumero } from './numero';
 
 const PORTFOLIO = 'https://leoasjrportifolio.vercel.app';
 
@@ -8,43 +9,85 @@ const brl = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curren
 const brl2 = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = (v: number) => `${(v * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}%`;
 
-function CampoValor(props: { rotulo: string; valor: number; onChange: (v: number) => void; dica?: string; passo?: number; prefixo?: string; erro?: string }) {
-  const { rotulo, valor, onChange, dica, passo = 100, prefixo = 'R$', erro } = props;
+function CampoValor(props: { rotulo: string; valor: number; onChange: (v: number) => void; dica?: string; erro?: string; destaque?: boolean }) {
+  const { rotulo, valor, onChange, dica, erro, destaque } = props;
+  const id = useId();
+  // Enquanto a pessoa digita, o campo guarda o texto dela; ao sair, volta formatado.
+  const [texto, setTexto] = useState<string | null>(null);
   return (
-    <label className={erro ? 'campo invalido' : 'campo'}>
-      <span className="rotulo">{rotulo}</span>
+    <div className={`campo${erro ? ' invalido' : ''}${destaque ? ' destaque' : ''}`}>
+      <label className="rotulo" htmlFor={id}>{rotulo}</label>
       <span className="entrada">
-        {prefixo && <span className="prefixo">{prefixo}</span>}
+        <span className="prefixo" aria-hidden="true">R$</span>
         <input
-          type="number" inputMode="decimal" min={0} step={passo}
-          value={Number.isFinite(valor) ? valor : ''}
-          onChange={(ev) => onChange(Math.max(0, Number(ev.target.value) || 0))}
+          id={id} type="text" inputMode="decimal" autoComplete="off"
+          value={texto ?? mostrarNumero(valor)}
+          onFocus={(ev) => ev.target.select()}
+          onChange={(ev) => { setTexto(ev.target.value); onChange(lerNumero(ev.target.value)); }}
+          onBlur={() => setTexto(null)}
+          onKeyDown={(ev) => { if (ev.key === 'Enter') ev.currentTarget.blur(); }}
           aria-invalid={erro ? true : undefined}
+          aria-describedby={erro || dica ? `${id}-ajuda` : undefined}
         />
       </span>
-      {erro && <span className="erro">{erro}</span>}
-      {dica && <span className="dica">{dica}</span>}
-    </label>
+      {(erro || dica) && <span id={`${id}-ajuda`} className={erro ? 'erro' : 'dica'}>{erro ?? dica}</span>}
+    </div>
   );
 }
 
-function Linha({ nome, valor, negativo }: { nome: string; valor: string; negativo?: boolean }) {
+function CampoQuantidade(props: { rotulo: string; valor: number; min: number; max: number; onChange: (v: number) => void; dica?: string }) {
+  const { rotulo, valor, min, max, onChange, dica } = props;
   return (
-    <div className="linha">
-      <span>{nome}</span>
-      <span className={negativo ? 'neg' : ''}>{valor}</span>
+    <div className="campo linha-campo" role="group" aria-label={rotulo}>
+      <span>
+        <span className="rotulo">{rotulo}</span>
+        {dica && <span className="dica">{dica}</span>}
+      </span>
+      <span className="quantidade">
+        <button type="button" onClick={() => onChange(valor - 1)} disabled={valor <= min} aria-label={`Diminuir ${rotulo.toLowerCase()}`}>−</button>
+        <output>{valor}</output>
+        <button type="button" onClick={() => onChange(valor + 1)} disabled={valor >= max} aria-label={`Aumentar ${rotulo.toLowerCase()}`}>+</button>
+      </span>
     </div>
+  );
+}
+
+function Linha({ nome, valor, tipo }: { nome: string; valor: number; tipo?: 'desconto' | 'total' }) {
+  return (
+    <tr className={tipo === 'desconto' && valor <= 0 ? undefined : tipo}>
+      <th scope="row">{nome}</th>
+      <td>{tipo === 'desconto' && valor > 0 ? `− ${brl2(valor)}` : brl2(valor)}</td>
+    </tr>
+  );
+}
+
+function Tabela({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <table>
+      <caption>{titulo}</caption>
+      <tbody>{children}</tbody>
+    </table>
   );
 }
 
 export default function App() {
   const [e, setE] = useState<Estado>(() => lerDaUrl(window.location.search));
   const [copiado, setCopiado] = useState(false);
+  const [resultadoVisivel, setResultadoVisivel] = useState(true);
+  const resultado = useRef<HTMLElement>(null);
   const set = <K extends keyof Estado>(k: K) => (v: Estado[K]) => setE((x) => ({ ...x, [k]: v }));
 
   useEffect(() => {
-    window.history.replaceState(null, '', paraUrl(e));
+    window.history.replaceState(null, '', paraUrl(e) + window.location.hash);
   }, [e]);
+
+  // No celular o resultado fica abaixo dos campos; a barra do rodapé mostra o resumo até ele aparecer.
+  useEffect(() => {
+    if (!resultado.current || !('IntersectionObserver' in window)) return;
+    const o = new IntersectionObserver(([x]) => setResultadoVisivel(x.isIntersecting || x.boundingClientRect.top < 0), { rootMargin: '0px 0px -96px 0px' });
+    o.observe(resultado.current);
+    return () => o.disconnect();
+  }, []);
 
   const clt = useMemo(() => calcularClt({
     salario: e.salario, dependentes: e.dependentes, beneficiosMensais: e.beneficios,
@@ -65,6 +108,13 @@ export default function App() {
   const diff = pj.totalAnual - clt.totalAnual;
   const maior = Math.max(clt.totalAnual, pj.totalAnual, 1);
   const vencedor = Math.abs(diff) < 1 ? 'empate' : diff > 0 ? 'PJ' : 'CLT';
+  const largura = (v: number) => `${(Math.max(v, 0) / maior) * 100}%`;
+
+  // Partes do ano, só para mostrar de onde vem cada total.
+  const cltDinheiro = clt.totalAnual - clt.fgtsAnual - clt.beneficiosAnuais;
+  const pjFaturado = e.faturamento * e.meses;
+  const pjCustos = (e.contador + e.custos) * 12;
+  const pjImpostos = pjFaturado - pjCustos - pj.totalAnual;
 
   async function compartilhar() {
     const url = window.location.href;
@@ -72,140 +122,190 @@ export default function App() {
     if (navigator.share) {
       try { await navigator.share({ title: 'Calculadora CLT x PJ', text: texto, url }); return; } catch { /* cancelado */ }
     }
-    await navigator.clipboard?.writeText(url);
+    try { await navigator.clipboard.writeText(url); } catch { return; }
     setCopiado(true);
     setTimeout(() => setCopiado(false), 2000);
   }
 
   return (
-    <div className="pagina">
-      <aside className="menu" aria-label="Menu">
-        <div className="marca">CLT <span>x</span> PJ <small>2027</small></div>
-        <nav>
-          <a href="#calcular">Calcular</a>
-          <a href="#resultado">Resultado</a>
-          <a href="#detalhes">Detalhes</a>
-          <a href="#como-funciona">Como funciona</a>
-        </nav>
-        <button className="menu-compartilhar" onClick={compartilhar}>{copiado ? 'Link copiado' : 'Compartilhar'}</button>
-        <a className="menu-rodape" href={PORTFOLIO} target="_blank" rel="noopener">Outros projetos do Leonardo</a>
-      </aside>
-      <div className="conteudo">
-      <header className="topo">
-        <h1>Calculadora CLT x PJ <span className="ano">2027</span></h1>
-        <p className="sub">Compare o que sobra no bolso em cada modelo, com INSS, a nova isenção do IR até R$ 5 mil, FGTS, 13º, férias, Simples Nacional e MEI.</p>
+    <>
+      <header className="barra-topo">
+        <div className="largura">
+          <a className="marca" href="#topo">CLT <span>x</span> PJ</a>
+          <nav aria-label="Seções">
+            <a href="#detalhes">Detalhes</a>
+            <a href="#como-funciona">Como funciona</a>
+          </nav>
+        </div>
       </header>
 
-      <main className="grade" id="calcular">
-        <section className="cartao bloco-clt">
-          <h2>CLT</h2>
-          <CampoValor rotulo="Salário bruto mensal" valor={e.salario} onChange={set('salario')} erro={faltaSalario ? 'Informe um salário maior que zero.' : undefined} />
-          <CampoValor rotulo="Benefícios por mês" valor={e.beneficios} onChange={set('beneficios')} dica="VR, VA, plano de saúde e auxílios pagos pela empresa." />
-          <CampoValor rotulo="PLR ou bônus por ano (líquido)" valor={e.plr} onChange={set('plr')} passo={500} />
-          <CampoValor rotulo="Dependentes no IR" valor={e.dependentes} onChange={(v) => set('dependentes')(Math.floor(v))} passo={1} prefixo="" />
-          <label className="check">
-            <input type="checkbox" checked={e.fgts} onChange={(ev) => set('fgts')(ev.target.checked)} />
-            Contar o FGTS como ganho
-          </label>
-        </section>
+      <main className="largura" id="topo">
+        <div className="abertura">
+          <h1>Calculadora CLT x PJ 2027</h1>
+          <p>Quanto sobra em cada modelo depois de imposto, 13º, férias e FGTS. Mude os valores e o resultado acompanha.</p>
+        </div>
 
-        <section className="cartao bloco-pj">
-          <h2>PJ</h2>
-          <CampoValor rotulo="Faturamento mensal" valor={e.faturamento} onChange={set('faturamento')} erro={faltaFaturamento ? 'Informe um faturamento maior que zero.' : undefined} />
-          <div className="campo">
-            <span className="rotulo">Regime</span>
-            <div className="botoes">
-              <button className={e.regime === 'simples' ? 'ativo' : ''} onClick={() => set('regime')('simples')}>Simples Nacional</button>
-              <button className={e.regime === 'mei' ? 'ativo' : ''} onClick={() => set('regime')('mei')}>MEI</button>
+        <div className="grade">
+          <div className="formulario">
+            <section aria-labelledby="t-clt" className="lado clt">
+              <h2 id="t-clt">CLT</h2>
+              <CampoValor destaque rotulo="Salário bruto mensal" valor={e.salario} onChange={set('salario')} erro={faltaSalario ? 'Informe um salário maior que zero.' : undefined} />
+              <CampoValor rotulo="Benefícios por mês" valor={e.beneficios} onChange={set('beneficios')} dica="VR, VA, plano de saúde e auxílios pagos pela empresa." />
+              <CampoValor rotulo="PLR ou bônus por ano (líquido)" valor={e.plr} onChange={set('plr')} />
+              <CampoQuantidade rotulo="Dependentes no IR" dica="Vale para o CLT e para o PJ." valor={e.dependentes} min={0} max={20} onChange={set('dependentes')} />
+              <label className="linha-campo check">
+                <span className="rotulo">Contar o FGTS como ganho</span>
+                <input type="checkbox" checked={e.fgts} onChange={(ev) => set('fgts')(ev.target.checked)} />
+              </label>
+            </section>
+
+            <section aria-labelledby="t-pj" className="lado pj">
+              <h2 id="t-pj">PJ</h2>
+              <CampoValor destaque rotulo="Faturamento mensal" valor={e.faturamento} onChange={set('faturamento')} erro={faltaFaturamento ? 'Informe um faturamento maior que zero.' : undefined} />
+              <fieldset className="campo">
+                <legend className="rotulo">Regime</legend>
+                <div className="opcoes">
+                  <label><input type="radio" name="regime" checked={e.regime === 'simples'} onChange={() => set('regime')('simples')} /><span>Simples Nacional</span></label>
+                  <label><input type="radio" name="regime" checked={e.regime === 'mei'} onChange={() => set('regime')('mei')} /><span>MEI</span></label>
+                </div>
+              </fieldset>
+              {e.regime === 'simples' && (
+                <div className="campo">
+                  <label className="rotulo" htmlFor="prolabore">Pró-labore</label>
+                  <select id="prolabore" value={e.proLabore} onChange={(ev) => set('proLabore')(ev.target.value as Estado['proLabore'])}>
+                    <option value="auto">Automático (o que der mais)</option>
+                    <option value="fatorR">28% do faturamento (Anexo III)</option>
+                    <option value="minimo">Salário mínimo (Anexo V)</option>
+                  </select>
+                </div>
+              )}
+              <CampoValor rotulo="Contador por mês" valor={e.contador} onChange={set('contador')} />
+              <CampoValor rotulo="Custos que a empresa pagaria" valor={e.custos} onChange={set('custos')} dica="Plano de saúde, VR e outros que agora saem do seu bolso." />
+              <CampoQuantidade rotulo="Meses faturados no ano" dica="Use 11 se for tirar um mês sem receber." valor={e.meses} min={1} max={12} onChange={set('meses')} />
+            </section>
+          </div>
+
+          <section className="resultado" id="resultado" ref={resultado} aria-live="polite" aria-label="Resultado">
+            {incompleto ? (
+              <p className="falta">Para comparar, preencha {faltando.join(' e ')}. Com valor zero o cálculo não faz sentido.</p>
+            ) : (
+              <>
+                <p className="veredito">
+                  {vencedor === 'empate' ? 'Os dois empatam.' : <>No {vencedor} sobra <strong>{brl(Math.abs(diff))}</strong> a mais por ano.</>}
+                </p>
+
+                <div className="comparacao">
+                  <div>
+                    <p><span>CLT</span><b>{brl(clt.totalAnual)}</b></p>
+                    <div className="trilho">
+                      <i className="cor-clt" style={{ width: largura(cltDinheiro) }} />
+                      <i className="cor-fgts" style={{ width: largura(clt.fgtsAnual) }} />
+                      <i className="cor-beneficios" style={{ width: largura(clt.beneficiosAnuais) }} />
+                    </div>
+                    <ul className="legenda">
+                      <li><i className="cor-clt" />Dinheiro {brl(cltDinheiro)}</li>
+                      {clt.fgtsAnual > 0 && <li><i className="cor-fgts" />FGTS {brl(clt.fgtsAnual)}</li>}
+                      {clt.beneficiosAnuais > 0 && <li><i className="cor-beneficios" />Benefícios {brl(clt.beneficiosAnuais)}</li>}
+                    </ul>
+                  </div>
+                  <div>
+                    <p><span>PJ</span><b>{brl(pj.totalAnual)}</b></p>
+                    <div className="trilho"><i className="cor-pj" style={{ width: largura(pj.totalAnual) }} /></div>
+                    <ul className="legenda"><li><i className="cor-pj" />Dinheiro, já sem imposto, contador e custos</li></ul>
+                  </div>
+                </div>
+
+                <div className="equivalente">
+                  <p>Para empatar com esse CLT, o PJ precisa faturar</p>
+                  <p><strong>{brl(equivalente)}</strong> por mês</p>
+                  <p className="dica">{(equivalente / Math.max(e.salario, 1)).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} vezes o salário bruto.</p>
+                </div>
+
+                {pj.avisos.map((a) => <p key={a} className="aviso">{a}</p>)}
+                <button type="button" className="compartilhar" onClick={compartilhar}>{copiado ? 'Link copiado' : 'Compartilhar este cálculo'}</button>
+                <p className="dica">O link abre com os seus números. INSS e salário mínimo ainda são os de 2026.</p>
+              </>
+            )}
+          </section>
+        </div>
+
+        <section id="detalhes" className="secao">
+          <h2>De onde vem cada total</h2>
+          <div className="detalhes">
+            <div className="lado clt">
+              <h3>CLT</h3>
+              {faltaSalario ? <p className="falta">Preencha o salário para ver o detalhe.</p> : <>
+                <Tabela titulo="Por mês">
+                  <Linha nome="Salário bruto" valor={e.salario} />
+                  <Linha nome="INSS" valor={clt.inssMensal} tipo="desconto" />
+                  <Linha nome="IR" valor={clt.irrfMensal} tipo="desconto" />
+                  <Linha nome="Líquido por mês" valor={clt.liquidoMensal} tipo="total" />
+                </Tabela>
+                <Tabela titulo="No ano">
+                  <Linha nome="11 salários líquidos" valor={clt.liquidoMensal * 11} />
+                  <Linha nome="Mês de férias, com 1/3" valor={clt.liquidoFerias} />
+                  <Linha nome="13º líquido" valor={clt.liquido13} />
+                  {clt.fgtsAnual > 0 && <Linha nome="FGTS" valor={clt.fgtsAnual} />}
+                  {clt.beneficiosAnuais > 0 && <Linha nome="Benefícios" valor={clt.beneficiosAnuais} />}
+                  {clt.plr > 0 && <Linha nome="PLR ou bônus" valor={clt.plr} />}
+                  <Linha nome="Total no ano" valor={clt.totalAnual} tipo="total" />
+                  <Linha nome="Média por mês" valor={clt.mediaMensal} />
+                </Tabela>
+              </>}
+            </div>
+            <div className="lado pj">
+              <h3>PJ</h3>
+              {faltaFaturamento ? <p className="falta">Preencha o faturamento para ver o detalhe.</p> : <>
+                <Tabela titulo="Por mês faturado">
+                  <Linha nome="Faturamento" valor={e.faturamento} />
+                  {pj.regime === 'simples' ? <>
+                    <Linha nome={`Simples, Anexo ${pj.anexo} (${pct(pj.aliquotaEfetiva)})`} valor={pj.impostoEmpresaMensal} tipo="desconto" />
+                    <Linha nome="INSS do pró-labore (11%)" valor={pj.inssMensal} tipo="desconto" />
+                    <Linha nome="IR do pró-labore" valor={pj.irrfMensal} tipo="desconto" />
+                  </> : <Linha nome="DAS do MEI" valor={pj.impostoEmpresaMensal} tipo="desconto" />}
+                  <Linha nome="Contador e custos" valor={e.contador + e.custos} tipo="desconto" />
+                  <Linha nome="Líquido por mês" valor={pj.liquidoMensal} tipo="total" />
+                </Tabela>
+                {pj.regime === 'simples' && <p className="dica">Pró-labore de {brl2(pj.proLabore)}, {pct(pj.fatorR)} do faturamento (Fator R).</p>}
+                <Tabela titulo="No ano">
+                  <Linha nome={e.meses === 1 ? '1 mês faturado' : `${e.meses} meses faturados`} valor={pjFaturado} />
+                  <Linha nome="Impostos e INSS" valor={pjImpostos} tipo="desconto" />
+                  <Linha nome="Contador e custos, 12 meses" valor={pjCustos} tipo="desconto" />
+                  <Linha nome="Total no ano" valor={pj.totalAnual} tipo="total" />
+                  <Linha nome="Média por mês" valor={pj.mediaMensal} />
+                </Tabela>
+              </>}
             </div>
           </div>
-          {e.regime === 'simples' && (
-            <label className="campo">
-              <span className="rotulo">Pró-labore</span>
-              <select value={e.proLabore} onChange={(ev) => set('proLabore')(ev.target.value as Estado['proLabore'])}>
-                <option value="auto">Automático (o que der mais)</option>
-                <option value="fatorR">28% do faturamento (Fator R, Anexo III)</option>
-                <option value="minimo">Salário mínimo (Anexo V)</option>
-              </select>
-            </label>
-          )}
-          <CampoValor rotulo="Contador por mês" valor={e.contador} onChange={set('contador')} passo={50} />
-          <CampoValor rotulo="Custos que a empresa pagaria" valor={e.custos} onChange={set('custos')} dica="Plano de saúde, VR e outros que agora saem do seu bolso." />
-          <CampoValor rotulo="Meses faturados no ano" valor={e.meses} onChange={(v) => set('meses')(Math.min(12, Math.max(1, Math.floor(v))))} passo={1} prefixo="" dica="Use 11 se for tirar um mês de folga sem receber." />
         </section>
 
-        <section className="cartao resultado" id="resultado" aria-live="polite">
-          <h2>Resultado por ano</h2>
-          {incompleto ? (
-            <p className="falta">Para comparar, preencha {faltando.join(' e ')}. Com valor zero o cálculo não faz sentido.</p>
-          ) : (
-            <>
-          <p className="veredito">
-            {vencedor === 'empate' ? 'Os dois empatam.' : <>No <strong>{vencedor}</strong> sobra <strong>{brl(Math.abs(diff))}</strong> a mais por ano.</>}
-          </p>
-          <div className="barras">
-            <div className="barra"><span className="nome">CLT</span><div className="trilho"><div className="cheio clt" style={{ width: `${(Math.max(clt.totalAnual, 0) / maior) * 100}%` }} /></div><span className="valor">{brl(clt.totalAnual)}</span></div>
-            <div className="barra"><span className="nome">PJ</span><div className="trilho"><div className="cheio pj" style={{ width: `${(Math.max(pj.totalAnual, 0) / maior) * 100}%` }} /></div><span className="valor">{brl(pj.totalAnual)}</span></div>
-          </div>
-          <p className="equivalente">Para empatar com esse CLT, o PJ precisa faturar <strong>{brl(equivalente)}</strong> por mês ({(equivalente / Math.max(e.salario, 1)).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}x o salário).</p>
-          {pj.avisos.map((a) => <p key={a} className="aviso">{a}</p>)}
-          <button className="compartilhar" onClick={compartilhar}>{copiado ? 'Link copiado' : 'Compartilhar este cálculo'}</button>
-            </>
-          )}
+        <section id="como-funciona" className="secao">
+          <h2>Como o cálculo funciona</h2>
+          <dl>
+            <div><dt>Vigência</dt><dd>{VIGENCIA}. Quando sair a tabela nova, a calculadora é atualizada.</dd></div>
+            <div><dt>INSS do CLT</dt><dd>Portaria Interministerial MPS/MF nº 13/2026, com teto de R$ 8.475,55.</dd></div>
+            <div><dt>Imposto de renda</dt><dd>Tabela mensal com a redução da Lei 15.270/2025: isento até R$ 5 mil, redução parcial até R$ 7.350.</dd></div>
+            <div><dt>Simples Nacional</dt><dd>Anexos III e V da LC 123/2006, com Fator R de 28%. Em 2027 a CBS e o IBS entram no DAS no lugar do PIS, Cofins, ICMS e ISS, sem mudar a alíquota total.</dd></div>
+            <div><dt>MEI</dt><dd>Limite de {brl(MEI_LIMITE_ANUAL)} por ano em 2027 (LC 238/2026). Atividades intelectuais, como desenvolvimento e consultoria, não podem ser MEI.</dd></div>
+            <div><dt>Lucro do PJ</dt><dd>Isento até R$ 50 mil por mês.</dd></div>
+            <div><dt>Fora do cálculo</dt><dd>Seguro-desemprego, multa de 40% do FGTS e aposentadoria.</dd></div>
+          </dl>
+          <p className="estimativa">É uma estimativa. Para decidir, confirme os números com um contador.</p>
         </section>
 
-        <section className="cartao detalhe detalhe-clt" id="detalhes">
-          <h3>Detalhe CLT</h3>
-          {faltaSalario ? <p className="falta">Preencha o salário para ver o detalhe.</p> : <>
-          <Linha nome="INSS por mês" valor={brl2(clt.inssMensal)} negativo />
-          <Linha nome="IR por mês" valor={brl2(clt.irrfMensal)} negativo />
-          <Linha nome="Líquido por mês" valor={brl2(clt.liquidoMensal)} />
-          <Linha nome="Mês de férias (com 1/3)" valor={brl2(clt.liquidoFerias)} />
-          <Linha nome="13º líquido" valor={brl2(clt.liquido13)} />
-          <Linha nome="FGTS no ano" valor={brl2(clt.fgtsAnual)} />
-          <Linha nome="Benefícios no ano" valor={brl2(clt.beneficiosAnuais)} />
-          <Linha nome="Média por mês" valor={brl2(clt.mediaMensal)} />
-          </>}
-        </section>
-
-        <section className="cartao detalhe detalhe-pj">
-          <h3>Detalhe PJ</h3>
-          {faltaFaturamento ? <p className="falta">Preencha o faturamento para ver o detalhe.</p> : <>
-          {pj.regime === 'simples' ? (
-            <>
-              <Linha nome={`Simples, Anexo ${pj.anexo} (${pct(pj.aliquotaEfetiva)})`} valor={brl2(pj.impostoEmpresaMensal)} negativo />
-              <Linha nome={`Pró-labore (Fator R ${pct(pj.fatorR)})`} valor={brl2(pj.proLabore)} />
-              <Linha nome="INSS do pró-labore (11%)" valor={brl2(pj.inssMensal)} negativo />
-              <Linha nome="IR do pró-labore" valor={brl2(pj.irrfMensal)} negativo />
-            </>
-          ) : (
-            <Linha nome="DAS do MEI" valor={brl2(pj.impostoEmpresaMensal)} negativo />
-          )}
-          <Linha nome="Contador e custos" valor={brl2(e.contador + e.custos)} negativo />
-          <Linha nome="Líquido por mês faturado" valor={brl2(pj.liquidoMensal)} />
-          <Linha nome="Média por mês" valor={brl2(pj.mediaMensal)} />
-          </>}
-        </section>
+        <footer className="rodape">
+          <p>Feito por Leonardo Alves, analista de negócios e automação. <a href={PORTFOLIO} target="_blank" rel="noopener">Ver outros projetos</a></p>
+        </footer>
       </main>
 
-      <section className="notas" id="como-funciona">
-        <h3>Como o cálculo funciona</h3>
-        <ul>
-          <li>{VIGENCIA}. Quando sair a tabela nova, a calculadora é atualizada.</li>
-          <li>INSS do empregado 2026 pela Portaria Interministerial MPS/MF nº 13/2026 (teto R$ 8.475,55).</li>
-          <li>IR pela tabela mensal com a redução da Lei 15.270/2025: isento até R$ 5 mil, redução parcial até R$ 7.350.</li>
-          <li>Simples Nacional pelos Anexos III e V da LC 123/2006, com Fator R de 28%. Em 2027 a CBS e o IBS entram no DAS no lugar do PIS, Cofins, ICMS e ISS, sem mudar a alíquota total.</li>
-          <li>MEI com limite de {brl(MEI_LIMITE_ANUAL)} por ano em 2027 (LC 238/2026). Atividades intelectuais, como desenvolvimento e consultoria, não podem ser MEI.</li>
-          <li>Lucro distribuído pelo PJ é isento até R$ 50 mil por mês. Não entram no cálculo: seguro-desemprego, multa de 40% do FGTS e aposentadoria.</li>
-          <li>É uma estimativa. Para decidir, confirme os números com um contador.</li>
-        </ul>
-      </section>
-
-      <footer className="rodape">
-        Feito por <a href={PORTFOLIO} target="_blank" rel="noopener">Leonardo Alves</a>, analista de negócios e automação.
-        <a className="cta" href={PORTFOLIO} target="_blank" rel="noopener">Ver meus outros projetos</a>
-      </footer>
-      </div>
-    </div>
+      {!resultadoVisivel && (
+        <a className="resumo-fixo" href="#resultado">
+          {incompleto ? <span>Preencha salário e faturamento para comparar</span> : <>
+            <span>{vencedor === 'empate' ? 'Os dois empatam' : <>{vencedor} sobra <b>{brl(Math.abs(diff))}</b> a mais por ano</>}</span>
+            <span>Empata faturando <b>{brl(equivalente)}</b> por mês</span>
+          </>}
+        </a>
+      )}
+    </>
   );
 }
