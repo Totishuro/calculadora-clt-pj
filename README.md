@@ -7,7 +7,7 @@ Feita por [Leonardo Alves](https://leoasjrportifolio.vercel.app).
 ## O que entra no cálculo
 
 - **CLT:** INSS progressivo, IR com a redução da Lei 15.270/2025 (isento até R$ 5 mil), 13º, férias com 1/3, FGTS de 8%, benefícios e PLR.
-- **PJ no Simples Nacional:** Anexos III e V da LC 123/2006, Fator R de 28% com pró-labore automático, INSS de 11% e IR do pró-labore, contador e custos.
+- **PJ no Simples Nacional:** Anexos III e V da LC 123/2006, Fator R de 28% com pró-labore automático, INSS de 11% e IR do pró-labore, contador e outros gastos. Benefícios contam uma vez só, no lado CLT.
 - **MEI:** DAS fixo e limite de R$ 110 mil por ano em 2027 (LC 238/2026).
 
 Todas as tabelas ficam em `src/calc/regras.ts`. Em dez/2026 a tabela do INSS e o salário mínimo de 2027 ainda não tinham saído, então valem os de 2026 até a atualização.

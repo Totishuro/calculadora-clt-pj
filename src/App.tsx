@@ -180,7 +180,7 @@ export default function App() {
                 </div>
               )}
               <CampoValor rotulo="Contador por mês" valor={e.contador} onChange={set('contador')} />
-              <CampoValor rotulo="Custos que a empresa pagaria" valor={e.custos} onChange={set('custos')} dica="Plano de saúde, VR e outros que agora saem do seu bolso." />
+              <CampoValor rotulo="Outros gastos como PJ" valor={e.custos} onChange={set('custos')} dica="Equipamento, internet, coworking. Não repita plano de saúde e VR: eles já contam do lado CLT." />
               <CampoQuantidade rotulo="Meses faturados no ano" dica="Use 11 se for tirar um mês sem receber." valor={e.meses} min={1} max={12} onChange={set('meses')} />
             </section>
           </div>
@@ -211,7 +211,7 @@ export default function App() {
                   <div>
                     <p><span>PJ</span><b>{brl(pj.totalAnual)}</b></p>
                     <div className="trilho"><i className="cor-pj" style={{ width: largura(pj.totalAnual) }} /></div>
-                    <ul className="legenda"><li><i className="cor-pj" />Dinheiro, já sem imposto, contador e custos</li></ul>
+                    <ul className="legenda"><li><i className="cor-pj" />Dinheiro, já sem imposto, contador e outros gastos</li></ul>
                   </div>
                 </div>
 
@@ -263,14 +263,14 @@ export default function App() {
                     <Linha nome="INSS do pró-labore (11%)" valor={pj.inssMensal} tipo="desconto" />
                     <Linha nome="IR do pró-labore" valor={pj.irrfMensal} tipo="desconto" />
                   </> : <Linha nome="DAS do MEI" valor={pj.impostoEmpresaMensal} tipo="desconto" />}
-                  <Linha nome="Contador e custos" valor={e.contador + e.custos} tipo="desconto" />
+                  <Linha nome="Contador e outros gastos" valor={e.contador + e.custos} tipo="desconto" />
                   <Linha nome="Líquido por mês" valor={pj.liquidoMensal} tipo="total" />
                 </Tabela>
                 {pj.regime === 'simples' && <p className="dica">Pró-labore de {brl2(pj.proLabore)}, {pct(pj.fatorR)} do faturamento (Fator R).</p>}
                 <Tabela titulo="No ano">
                   <Linha nome={e.meses === 1 ? '1 mês faturado' : `${e.meses} meses faturados`} valor={pjFaturado} />
                   <Linha nome="Impostos e INSS" valor={pjImpostos} tipo="desconto" />
-                  <Linha nome="Contador e custos, 12 meses" valor={pjCustos} tipo="desconto" />
+                  <Linha nome="Contador e outros gastos, 12 meses" valor={pjCustos} tipo="desconto" />
                   <Linha nome="Total no ano" valor={pj.totalAnual} tipo="total" />
                   <Linha nome="Média por mês" valor={pj.mediaMensal} />
                 </Tabela>
@@ -287,6 +287,7 @@ export default function App() {
             <div><dt>Imposto de renda</dt><dd>Tabela mensal com a redução da Lei 15.270/2025: isento até R$ 5 mil, redução parcial até R$ 7.350.</dd></div>
             <div><dt>Simples Nacional</dt><dd>Anexos III e V da LC 123/2006, com Fator R de 28%. Em 2027 a CBS e o IBS entram no DAS no lugar do PIS, Cofins, ICMS e ISS, sem mudar a alíquota total.</dd></div>
             <div><dt>MEI</dt><dd>Limite de {brl(MEI_LIMITE_ANUAL)} por ano em 2027 (LC 238/2026). Atividades intelectuais, como desenvolvimento e consultoria, não podem ser MEI.</dd></div>
+            <div><dt>Benefícios</dt><dd>Contam uma vez, como ganho do CLT. No PJ, plano de saúde e alimentação saem do dinheiro que sobra.</dd></div>
             <div><dt>Lucro do PJ</dt><dd>Isento até R$ 50 mil por mês.</dd></div>
             <div><dt>Fora do cálculo</dt><dd>Seguro-desemprego, multa de 40% do FGTS e aposentadoria.</dd></div>
           </dl>

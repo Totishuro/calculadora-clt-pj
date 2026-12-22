@@ -103,6 +103,14 @@ describe('Faturamento equivalente', () => {
   });
 });
 
+describe('Benefício conta uma vez', () => {
+  it('R$ 8 mil de CLT com R$ 1.200 de benefícios empata perto de R$ 9.803', () => {
+    const clt = calcularClt({ salario: 8000, dependentes: 0, beneficiosMensais: 1200, plrAnualLiquida: 0, contarFgts: true });
+    const fat = faturamentoEquivalente(clt.totalAnual, { mesesFaturados: 12, regime: 'simples', modoProLabore: 'auto', dependentes: 0, contadorMensal: 300, custosMensais: 0 });
+    expect(fat).toBe(9803);
+  });
+});
+
 describe('Fator R sem erro de arredondamento', () => {
   it('modo automático nunca cai no Anexo V por centavos', () => {
     const base = { mesesFaturados: 12, regime: 'simples' as const, modoProLabore: 'fatorR' as const, dependentes: 0, contadorMensal: 0, custosMensais: 0 };

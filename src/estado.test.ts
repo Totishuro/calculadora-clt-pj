@@ -9,3 +9,7 @@ it('valores inválidos voltam ao padrão', () => {
   expect(lerDaUrl('?m=40').meses).toBe(12);
   expect(lerDaUrl('?regime=xyz').regime).toBe('simples');
 });
+it('link antigo não traz de volta o benefício contado duas vezes', () => {
+  expect(lerDaUrl('?s=8000&b=1200&cu=1200').custos).toBe(0);
+  expect(lerDaUrl('?g=500').custos).toBe(500);
+});

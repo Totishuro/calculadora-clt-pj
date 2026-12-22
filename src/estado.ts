@@ -16,7 +16,7 @@ export interface Estado {
 
 export const PADRAO: Estado = {
   salario: 8000, dependentes: 0, beneficios: 1200, plr: 0, fgts: true,
-  faturamento: 12000, meses: 12, regime: 'simples', proLabore: 'auto', contador: 300, custos: 1200,
+  faturamento: 12000, meses: 12, regime: 'simples', proLabore: 'auto', contador: 300, custos: 0,
 };
 
 const num = (v: string | null, padrao: number) => {
@@ -40,7 +40,8 @@ export function lerDaUrl(search: string): Estado {
     regime: regime === 'mei' ? 'mei' : 'simples',
     proLabore: pl === 'fatorR' || pl === 'minimo' ? pl : 'auto',
     contador: num(p.get('c'), PADRAO.contador),
-    custos: num(p.get('cu'), PADRAO.custos),
+    // Links antigos traziam `cu` com o plano de saúde e o VR, que já contam no CLT. Por isso o nome novo.
+    custos: num(p.get('g'), PADRAO.custos),
   };
 }
 
@@ -48,7 +49,7 @@ export function paraUrl(e: Estado): string {
   const p = new URLSearchParams({
     s: String(e.salario), d: String(e.dependentes), b: String(e.beneficios), plr: String(e.plr),
     fgts: e.fgts ? '1' : '0', f: String(e.faturamento), m: String(e.meses), regime: e.regime,
-    pl: e.proLabore, c: String(e.contador), cu: String(e.custos),
+    pl: e.proLabore, c: String(e.contador), g: String(e.custos),
   });
   return `?${p.toString()}`;
 }

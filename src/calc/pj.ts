@@ -15,7 +15,8 @@ export interface PjEntrada {
   modoProLabore: ModoProLabore;
   dependentes: number;
   contadorMensal: number;
-  /** Gastos que o CLT ganharia da empresa e o PJ paga sozinho (plano de saúde, VR etc.). */
+  /** Outros gastos só do PJ (equipamento, internet, coworking). Plano de saúde e VR ficam
+   *  de fora: já entram como benefício do CLT, e somar aqui contaria duas vezes. */
   custosMensais: number;
 }
 
